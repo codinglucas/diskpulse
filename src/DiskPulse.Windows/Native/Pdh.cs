@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+// Windows DLLs load only from System32, so a file of the same name planted next to the app is never used.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace DiskPulse.Windows.Native;
 
 /// <summary>P/Invoke declarations for pdh.dll (Performance Data Helper).</summary>
