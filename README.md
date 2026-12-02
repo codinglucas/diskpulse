@@ -7,8 +7,8 @@ An open-source Windows overlay that shows real-time health metrics for every phy
 response time, active time, queue length and throughput. It is built to make a struggling
 drive obvious at a glance.
 
-> **Status:** early development. The overlay, color coding, tray icon, hotkey and settings
-> work. Sparkline graphs and CSV logging come next.
+> **Status:** early development. The overlay, color coding, tray icon, hotkey, settings,
+> graphs, CSV logging and SMART health data work. Packaging comes next.
 
 Repository: <https://github.com/codinglucas/diskpulse>
 
@@ -40,9 +40,36 @@ The tray icon has the same color as the worst disk, and its tooltip names the pr
 
 | Dot | Meaning (defaults) |
 |---|---|
-| Green | Performance looks normal. DiskPulse doesn't check SMART health data yet. |
+| Green | Performance looks normal, and no SMART value went up (checked only when running as administrator). |
 | Yellow | For at least 5 s: response time over 50 ms, or more than 2 requests waiting with response time over 20 ms |
 | Red | Response time over 200 ms for at least 5 s, or **busy but not moving data**: at least 90% active while transferring under 1 MB/s for 10 s, a classic sign of a failing drive or bad cable |
+
+The tray icon also turns red when a SMART value has gone up, see below.
+
+### Health data (SMART)
+
+SMART values need administrator rights, so DiskPulse starts without them. Choose **Run as
+admin for health data** from either menu, or in the expanded view; Windows asks for
+confirmation and DiskPulse restarts. It runs as administrator until you exit it, and
+"start with Windows" always starts it without those rights.
+
+The expanded view then shows these values for each drive, as plain decimal numbers. For all
+of them 0 is best, and a growing number matters more than a small stable one.
+
+| Value | SMART ID | What a rise means |
+|---|---|---|
+| Reallocated sectors | 05 | The drive replaced bad sectors with spares. Back up if it keeps growing. |
+| Pending sectors | C5 | Sectors the drive has trouble reading. Back up soon. |
+| Uncorrectable sectors | C6 | Sectors that could not be read or repaired. Back up now. |
+| Cable errors (CRC) | C7 | Data damaged between drive and computer, usually a loose or bad cable. |
+
+DiskPulse remembers each drive's first values in `%APPDATA%\DiskPulse\smart-baseline.json`
+(which includes drive serial numbers, to tell drives apart) and alerts you when one goes up.
+It checks every 5 minutes. **Mark health changes as seen** clears the alert by making the
+current values the new baseline.
+
+These are SATA/ATA values. NVMe drives and many USB adapters don't report them, and
+DiskPulse says so. A drive can also fail without any of these changing.
 
 ### Settings
 

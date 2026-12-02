@@ -26,6 +26,8 @@ public sealed class DiskRowViewModel(int diskNumber) : ObservableObject
     private Brush _statusBrush = HealthBrushes.Ok;
     private SparklineData? _sparkline;
     private string _sparklineCaption = "";
+    private string? _healthSummary;
+    private string _healthAlert = "";
 
     public int DiskNumber { get; } = diskNumber;
 
@@ -77,7 +79,33 @@ public sealed class DiskRowViewModel(int diskNumber) : ObservableObject
 
     public string SparklineCaption { get => _sparklineCaption; private set => SetField(ref _sparklineCaption, value); }
 
-    public void Update(DiskReading reading, DiskThresholds thresholds, OverlayOptions options, SparklineData? sparkline)
+    /// <summary>SMART values; null in compact mode or while there is nothing to show.</summary>
+    public string? HealthSummary
+    {
+        get => _healthSummary;
+        private set
+        {
+            if (SetField(ref _healthSummary, value))
+                OnPropertyChanged(nameof(HasHealthSummary));
+        }
+    }
+
+    public bool HasHealthSummary => HealthSummary is not null;
+
+    /// <summary>SMART values that went up since the baseline, empty when none did.</summary>
+    public string HealthAlert
+    {
+        get => _healthAlert;
+        private set
+        {
+            if (SetField(ref _healthAlert, value))
+                OnPropertyChanged(nameof(HasHealthAlert));
+        }
+    }
+
+    public bool HasHealthAlert => HealthAlert.Length > 0;
+
+    public void Update(DiskReading reading, DiskThresholds thresholds, OverlayOptions options, SparklineData? sparkline, HealthText health)
     {
         var (sample, info, status) = reading;
 
@@ -88,7 +116,10 @@ public sealed class DiskRowViewModel(int diskNumber) : ObservableObject
         Sparkline = sparkline;
         SparklineCaption = sparkline is null ? "" : Strings.Format("Sparkline_Caption", sparkline.Peak, thresholds.SlowResponseMs);
 
-        var explanation = new StringBuilder();
+        HealthSummary = health.Summary;
+        HealthAlert = health.Alert;
+
+        var explanation = new StringBuilder(health.Detail);
         if (status.Warnings.Count == 0)
             explanation.AppendLine(Strings.Get("StatusOk"));
         foreach (var warning in status.Warnings)
