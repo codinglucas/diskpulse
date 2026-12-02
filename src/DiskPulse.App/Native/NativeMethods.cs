@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+// Windows DLLs load only from System32, so a file of the same name planted next to the app is never used.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace DiskPulse.App.Native;
 
 /// <summary>user32.dll declarations for window styles, global hotkeys and monitor placement.</summary>
