@@ -29,7 +29,7 @@
     <value>Tempo de resposta: leitura {0:0.0} ms, gravação {1:0.0} ms.</value>
   </data>
   <data name="StatusOk" xml:space="preserve">
-    <value>Desempenho normal. O DiskPulse mede só a velocidade; ainda não verifica os dados de saúde do disco.</value>
+    <value>Desempenho normal. Isto indica só a velocidade; não significa que o disco em si esteja saudável.</value>
   </data>
   <data name="Waiting" xml:space="preserve">
     <value>Lendo os discos…</value>
@@ -237,5 +237,62 @@
   </data>
   <data name="Settings_InvalidFolder" xml:space="preserve">
     <value>"{0}" não é o caminho completo de uma pasta, como D:\Registros DiskPulse.</value>
+  </data>
+  <data name="MenuRunAsAdmin" xml:space="preserve">
+    <value>Executar como administrador para ver dados de saúde</value>
+  </data>
+  <data name="MenuAcceptHealth" xml:space="preserve">
+    <value>Marcar mudanças de saúde como vistas</value>
+  </data>
+  <data name="AdminFailed" xml:space="preserve">
+    <value>Não foi possível reiniciar como administrador: {0}</value>
+  </data>
+  <data name="Smart_ReallocatedSectors" xml:space="preserve">
+    <value>Setores realocados</value>
+  </data>
+  <data name="Smart_PendingSectors" xml:space="preserve">
+    <value>Setores pendentes</value>
+  </data>
+  <data name="Smart_UncorrectableSectors" xml:space="preserve">
+    <value>Setores incorrigíveis</value>
+  </data>
+  <data name="Smart_CrcErrors" xml:space="preserve">
+    <value>Erros de cabo (CRC)</value>
+  </data>
+  <data name="Smart_ReallocatedSectors_Detail" xml:space="preserve">
+    <value>O disco encontrou setores defeituosos e os trocou por reservas. Se o número continua crescendo, o disco está se desgastando: faça backup.</value>
+  </data>
+  <data name="Smart_PendingSectors_Detail" xml:space="preserve">
+    <value>O disco tem dificuldade para ler alguns setores e vai verificá-los de novo. Faça backup logo.</value>
+  </data>
+  <data name="Smart_UncorrectableSectors_Detail" xml:space="preserve">
+    <value>Alguns setores não puderam ser lidos nem corrigidos, então pode já haver perda de dados. Faça backup agora e planeje trocar o disco.</value>
+  </data>
+  <data name="Smart_CrcErrors_Detail" xml:space="preserve">
+    <value>Dados foram corrompidos entre o disco e o computador. Geralmente é um cabo solto ou ruim, não o disco. Este número nunca diminui.</value>
+  </data>
+  <data name="Smart_AcceptHint" xml:space="preserve">
+    <value>Para limpar este alerta, escolha "Marcar mudanças de saúde como vistas" no menu.</value>
+  </data>
+  <data name="Smart_Value" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Smart_Change" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
+  <data name="Smart_Notice" xml:space="preserve">
+    <value>A saúde do disco {0} mudou. {1}</value>
+  </data>
+  <data name="Smart_TrayProblem" xml:space="preserve">
+    <value>dados de saúde mudaram</value>
+  </data>
+  <data name="Smart_NotReported" xml:space="preserve">
+    <value>Dados de saúde: este disco não informa</value>
+  </data>
+  <data name="Smart_Reading" xml:space="preserve">
+    <value>Dados de saúde: lendo…</value>
+  </data>
+  <data name="Smart_Failed" xml:space="preserve">
+    <value>Dados de saúde: não foi possível ler; nova tentativa em alguns minutos</value>
   </data>
 </root>

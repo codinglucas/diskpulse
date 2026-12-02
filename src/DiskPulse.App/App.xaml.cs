@@ -6,25 +6,32 @@ using DiskPulse.Core;
 using DiskPulse.Core.History;
 using DiskPulse.Core.Logging;
 using DiskPulse.Core.Settings;
+using DiskPulse.Core.Smart;
 
 namespace DiskPulse.App;
 
 /// <summary>Wires the overlay, tray icon, hotkey, settings and metrics service together.</summary>
 public partial class App : Application
 {
-    private const string SingleInstanceName = @"Local\DiskPulse.SingleInstance";
+    /// <summary>How long a copy restarted as administrator waits for the old one to close.</summary>
+    private static readonly TimeSpan RestartWait = TimeSpan.FromSeconds(10);
 
     private readonly SettingsStore _store = new(SettingsStore.DefaultPath);
     private readonly SampleHistory _history = new();
+    private readonly SmartBaselineStore _baselineStore = new(SmartBaselineStore.DefaultPath);
+    private SmartBaseline _baseline = new();
+    private IReadOnlyDictionary<int, SmartStatus> _health = new Dictionary<int, SmartStatus>();
+    private int[]? _diskNumbers;
     private AppSettings _settings = new();
     private CultureInfo _windowsUICulture = CultureInfo.CurrentUICulture;
 
-    private Mutex? _singleInstance;
+    private SingleInstance? _singleInstance;
     private OverlayViewModel? _viewModel;
     private OverlayWindow? _overlay;
     private TrayIcon? _tray;
     private GlobalHotkey? _hotkey;
     private MetricsService? _metrics;
+    private SmartService? _smart;
     private SettingsWindow? _settingsWindow;
     private MenuItem? _overlayExpandedItem;
 
@@ -32,12 +39,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // A second copy would fight the first over the hotkey and add a second tray icon.
-        _singleInstance = new Mutex(initiallyOwned: true, SingleInstanceName, out bool isFirstInstance);
-        if (!isFirstInstance)
+        _singleInstance = SingleInstance.TryAcquire(e.Args.Contains(Elevation.RestartedArgument) ? RestartWait : TimeSpan.Zero);
+        if (_singleInstance is null)
         {
-            _singleInstance.Dispose();
-            _singleInstance = null;
             Shutdown();
             return;
         }
@@ -46,10 +50,11 @@ public partial class App : Application
         _settings = _store.Load();
         ApplyLanguage(_settings.Language);
 
-        _viewModel = new OverlayViewModel(OverlayOptions.From(_settings.Overlay), _history);
+        _viewModel = new OverlayViewModel(OverlayOptions.From(_settings.Overlay), _history, Elevation.IsElevated);
         _overlay = new OverlayWindow(_viewModel);
         _overlay.MovedByUser += (_, _) => SavePosition();
         _overlay.Loaded += (_, _) => MonitorPlacement.Restore(_overlay, _settings.Overlay);
+        _overlay.AdminRequested += (_, _) => RestartAsAdmin();
         _overlay.ContextMenu = BuildOverlayMenu();
         ApplyOverlaySettings();
         if (_settings.Overlay.Visible)
@@ -60,6 +65,8 @@ public partial class App : Application
         _tray.ClickThroughToggled += (_, _) => SetClickThrough(!_settings.Overlay.ClickThrough);
         _tray.ExpandedToggled += (_, _) => SetExpanded(!_settings.Overlay.Expanded);
         _tray.ExportRequested += (_, _) => ExportHistory(owner: null);
+        _tray.AdminRequested += (_, _) => RestartAsAdmin();
+        _tray.AcceptHealthRequested += (_, _) => AcceptHealthChanges();
         _tray.SettingsRequested += (_, _) => OpenSettings();
         _tray.ExitRequested += (_, _) => Shutdown();
         _tray.SetState(TrayState.Waiting, Strings.Get("Waiting"));
@@ -79,29 +86,44 @@ public partial class App : Application
             message => Dispatcher.InvokeAsync(() => OnMetricsError(message)),
             message => Dispatcher.InvokeAsync(() => _tray!.ShowNotice(Strings.Format("LogFailed", message))));
         _metrics.Start();
+
+        if (Elevation.IsElevated)
+        {
+            _baseline = _baselineStore.Load();
+            _smart = new SmartService(
+                readings => Dispatcher.InvokeAsync(() => OnSmartReadings(readings)),
+                _ => Dispatcher.InvokeAsync(() => _viewModel!.SetHealthFailed()));
+            _smart.Start();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         _metrics?.Dispose();
+        _smart?.Dispose();
         _hotkey?.Dispose();
         _tray?.Dispose();
-        if (_singleInstance is not null)
-        {
-            _singleInstance.ReleaseMutex();
-            _singleInstance.Dispose();
-        }
+        _singleInstance?.Dispose();
         base.OnExit(e);
     }
 
     private void OnSnapshot(MetricsSnapshot snapshot)
     {
+        RefreshHealthIfDisksChanged(snapshot);
         _history.Add(snapshot.Readings); // Before the overlay, which draws the sparkline from it.
         _viewModel!.Update(snapshot);
 
         var worst = snapshot.Readings.MaxBy(r => r.Status.Health);
         if (worst is null || worst.Status.Health == DiskHealth.Ok)
         {
+            var changed = snapshot.Readings.FirstOrDefault(r => _health.TryGetValue(r.Sample.DiskNumber, out var s) && s.HasIncrease);
+            if (changed is not null)
+            {
+                _tray!.SetState(TrayState.Critical,
+                    Strings.Format("TrayDiskWarning", DiskRowViewModel.ShortLabel(changed.Info), Strings.Get("Smart_TrayProblem")));
+                return;
+            }
+
             _tray!.SetState(TrayState.Ok, Strings.Get("TrayAllOk"));
             return;
         }
@@ -109,6 +131,76 @@ public partial class App : Application
         string problem = WarningText.Title(worst.Status.Warnings[0]);
         _tray!.SetState(TrayIcon.StateFor(worst.Status.Health),
             Strings.Format("TrayDiskWarning", DiskRowViewModel.ShortLabel(worst.Info), problem));
+    }
+
+    /// <summary>A disk number can now mean another drive, so its old health data must not stay on screen.</summary>
+    private void RefreshHealthIfDisksChanged(MetricsSnapshot snapshot)
+    {
+        var numbers = snapshot.Readings.Select(r => r.Sample.DiskNumber).ToArray();
+        bool changed = _diskNumbers is not null && !_diskNumbers.SequenceEqual(numbers);
+        _diskNumbers = numbers;
+        if (!changed || _smart is null)
+            return;
+
+        SetHealth(null);
+        _smart.Refresh();
+    }
+
+    private void OnSmartReadings(IReadOnlyList<SmartReading> readings)
+    {
+        var statuses = readings.Select(_baseline.Apply).ToList();
+        SaveBaseline();
+        SetHealth(statuses.ToDictionary(s => s.DiskNumber));
+
+        var notices = statuses
+            .SelectMany(s => s.Attributes.Where(a => a.IsNewIncrease)
+                .Select(a => Strings.Format("Smart_Notice", s.DiskNumber, SmartText.Change(a, a.Previous))))
+            .ToList();
+        if (notices.Count > 0)
+            _tray!.ShowNotice(string.Join("\n", notices));
+    }
+
+    private void SetHealth(IReadOnlyDictionary<int, SmartStatus>? health)
+    {
+        _health = health ?? new Dictionary<int, SmartStatus>();
+        _viewModel!.SetHealth(health);
+        _tray!.SetHealthChanges(_health.Values.Any(s => s.HasIncrease));
+        _overlay!.ContextMenu = BuildOverlayMenu();
+    }
+
+    private void AcceptHealthChanges()
+    {
+        foreach (var status in _health.Values)
+            _baseline.AcceptCurrent(status.DiskKey);
+        SaveBaseline();
+        SetHealth(_health.ToDictionary(
+            h => h.Key,
+            h => _baseline.Apply(new SmartReading(h.Key, h.Value.DiskKey, h.Value.Attributes.ToDictionary(a => a.Id, a => a.Value)))));
+    }
+
+    private void SaveBaseline()
+    {
+        try
+        {
+            _baselineStore.Save(_baseline);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Tried again after the next reading.
+        }
+    }
+
+    private void RestartAsAdmin()
+    {
+        try
+        {
+            if (Elevation.TryRestartElevated())
+                Shutdown();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(Strings.Format("AdminFailed", ex.Message), "DiskPulse", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void OnMetricsError(string message)
@@ -223,7 +315,8 @@ public partial class App : Application
         {
             ApplyLanguage(_settings.Language);
             _tray!.RefreshTexts();
-            _overlay!.ContextMenu = BuildOverlayMenu();
+            _overlay!.RefreshTexts();
+            _overlay.ContextMenu = BuildOverlayMenu();
         }
 
         ApplyOverlaySettings();
@@ -300,6 +393,23 @@ public partial class App : Application
         var exit = new MenuItem { Header = Strings.Get("MenuExit") };
         exit.Click += (_, _) => Shutdown();
 
-        return new ContextMenu { Items = { clickThrough, _overlayExpandedItem, export, settings, hide, new Separator(), exit } };
+        var menu = new ContextMenu { Items = { clickThrough, _overlayExpandedItem, export } };
+        if (!Elevation.IsElevated)
+        {
+            var admin = new MenuItem { Header = Strings.Get("MenuRunAsAdmin") };
+            admin.Click += (_, _) => RestartAsAdmin();
+            menu.Items.Add(admin);
+        }
+        else if (_health.Values.Any(s => s.HasIncrease))
+        {
+            var accept = new MenuItem { Header = Strings.Get("MenuAcceptHealth") };
+            accept.Click += (_, _) => AcceptHealthChanges();
+            menu.Items.Add(accept);
+        }
+        menu.Items.Add(settings);
+        menu.Items.Add(hide);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(exit);
+        return menu;
     }
 }

@@ -34,7 +34,7 @@
     <value>Response time: read {0:0.0} ms, write {1:0.0} ms.</value>
   </data>
   <data name="StatusOk" xml:space="preserve">
-    <value>Performance looks normal. DiskPulse measures speed only; it does not check the drive's health data yet.</value>
+    <value>Performance looks normal. This is about speed only; it does not mean the drive itself is healthy.</value>
   </data>
   <data name="Waiting" xml:space="preserve">
     <value>Reading disks…</value>
@@ -259,5 +259,70 @@
   <data name="Settings_InvalidFolder" xml:space="preserve">
     <value>"{0}" is not a full folder path, such as D:\DiskPulse logs.</value>
     <comment>{0} = folder typed by the user</comment>
+  </data>
+  <data name="MenuRunAsAdmin" xml:space="preserve">
+    <value>Run as admin for health data</value>
+  </data>
+  <data name="MenuAcceptHealth" xml:space="preserve">
+    <value>Mark health changes as seen</value>
+  </data>
+  <data name="AdminFailed" xml:space="preserve">
+    <value>Could not restart as administrator: {0}</value>
+    <comment>{0} = error message</comment>
+  </data>
+  <data name="Smart_ReallocatedSectors" xml:space="preserve">
+    <value>Reallocated sectors</value>
+    <comment>SMART attribute 05</comment>
+  </data>
+  <data name="Smart_PendingSectors" xml:space="preserve">
+    <value>Pending sectors</value>
+    <comment>SMART attribute C5</comment>
+  </data>
+  <data name="Smart_UncorrectableSectors" xml:space="preserve">
+    <value>Uncorrectable sectors</value>
+    <comment>SMART attribute C6</comment>
+  </data>
+  <data name="Smart_CrcErrors" xml:space="preserve">
+    <value>Cable errors (CRC)</value>
+    <comment>SMART attribute C7</comment>
+  </data>
+  <data name="Smart_ReallocatedSectors_Detail" xml:space="preserve">
+    <value>The drive found bad sectors and replaced them with spares. A count that keeps growing means it is wearing out: back up your data.</value>
+  </data>
+  <data name="Smart_PendingSectors_Detail" xml:space="preserve">
+    <value>The drive has trouble reading some sectors and is waiting to re-check them. Back up your data soon.</value>
+  </data>
+  <data name="Smart_UncorrectableSectors_Detail" xml:space="preserve">
+    <value>Some sectors could not be read or repaired, so data may already be lost. Back up now and plan to replace the drive.</value>
+  </data>
+  <data name="Smart_CrcErrors_Detail" xml:space="preserve">
+    <value>Data was damaged on the way between the drive and the computer. This is usually a loose or bad cable, not the drive. The count never goes back down.</value>
+  </data>
+  <data name="Smart_AcceptHint" xml:space="preserve">
+    <value>To clear this alert, choose "Mark health changes as seen" from the menu.</value>
+  </data>
+  <data name="Smart_Value" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>{0} = attribute name, {1} = value</comment>
+  </data>
+  <data name="Smart_Change" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+    <comment>{0} = attribute name, {1} = value before, {2} = value now</comment>
+  </data>
+  <data name="Smart_Notice" xml:space="preserve">
+    <value>Disk {0} health changed. {1}</value>
+    <comment>{0} = disk number, {1} = the change</comment>
+  </data>
+  <data name="Smart_TrayProblem" xml:space="preserve">
+    <value>health data changed</value>
+  </data>
+  <data name="Smart_NotReported" xml:space="preserve">
+    <value>Health data: not reported by this drive</value>
+  </data>
+  <data name="Smart_Reading" xml:space="preserve">
+    <value>Health data: reading…</value>
+  </data>
+  <data name="Smart_Failed" xml:space="preserve">
+    <value>Health data: could not be read; trying again in a few minutes</value>
   </data>
 </root>
