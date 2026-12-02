@@ -29,6 +29,8 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _clickThrough = new();
     private readonly Forms.ToolStripMenuItem _expanded = new();
     private readonly Forms.ToolStripMenuItem _export = new();
+    private readonly Forms.ToolStripMenuItem _runAsAdmin = new() { Visible = !Elevation.IsElevated };
+    private readonly Forms.ToolStripMenuItem _acceptHealth = new() { Visible = false };
     private readonly Forms.ToolStripMenuItem _settings = new();
     private readonly Forms.ToolStripMenuItem _exit = new();
     private readonly Dictionary<TrayState, Drawing.Icon> _icons;
@@ -49,11 +51,13 @@ internal sealed class TrayIcon : IDisposable
         _clickThrough.Click += (_, _) => ClickThroughToggled?.Invoke(this, EventArgs.Empty);
         _expanded.Click += (_, _) => ExpandedToggled?.Invoke(this, EventArgs.Empty);
         _export.Click += (_, _) => ExportRequested?.Invoke(this, EventArgs.Empty);
+        _runAsAdmin.Click += (_, _) => AdminRequested?.Invoke(this, EventArgs.Empty);
+        _acceptHealth.Click += (_, _) => AcceptHealthRequested?.Invoke(this, EventArgs.Empty);
         _settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
         _exit.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.AddRange(new Forms.ToolStripItem[] { _toggleOverlay, _clickThrough, _expanded, _export, _settings, new Forms.ToolStripSeparator(), _exit });
+        menu.Items.AddRange(new Forms.ToolStripItem[] { _toggleOverlay, _clickThrough, _expanded, _export, _runAsAdmin, _acceptHealth, _settings, new Forms.ToolStripSeparator(), _exit });
 
         _icon = new Forms.NotifyIcon
         {
@@ -75,6 +79,8 @@ internal sealed class TrayIcon : IDisposable
     public event EventHandler? ClickThroughToggled;
     public event EventHandler? ExpandedToggled;
     public event EventHandler? ExportRequested;
+    public event EventHandler? AdminRequested;
+    public event EventHandler? AcceptHealthRequested;
     public event EventHandler? SettingsRequested;
     public event EventHandler? ExitRequested;
 
@@ -84,6 +90,9 @@ internal sealed class TrayIcon : IDisposable
         string text = $"DiskPulse - {summary}";
         _icon.Text = text.Length <= MaxTooltipLength ? text : text[..(MaxTooltipLength - 1)] + "…";
     }
+
+    /// <summary>"Mark health changes as seen" only appears while there are some.</summary>
+    public void SetHealthChanges(bool any) => _acceptHealth.Visible = any;
 
     public void SetMenuState(bool overlayVisible, bool clickThrough, bool expanded)
     {
@@ -99,6 +108,8 @@ internal sealed class TrayIcon : IDisposable
         _clickThrough.Text = Strings.Get("MenuClickThrough");
         _expanded.Text = Strings.Get("MenuExpanded");
         _export.Text = Strings.Get("MenuExport");
+        _runAsAdmin.Text = Strings.Get("MenuRunAsAdmin");
+        _acceptHealth.Text = Strings.Get("MenuAcceptHealth");
         _settings.Text = Strings.Get("MenuSettings");
         _exit.Text = Strings.Get("MenuExit");
         SetMenuState(_overlayVisible, _clickThrough.Checked, _expanded.Checked);

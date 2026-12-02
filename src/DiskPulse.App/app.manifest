@@ -2,7 +2,7 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="DiskPulse.App" />
 
-  <!-- Runs as the normal user; SMART data (milestone 5) will ask for elevation separately. -->
+  <!-- Runs as the normal user; the user can restart it as administrator for SMART data. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

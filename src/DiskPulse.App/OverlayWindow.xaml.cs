@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using DiskPulse.App.Native;
+using DiskPulse.App.Resources;
 
 namespace DiskPulse.App;
 
@@ -15,6 +16,7 @@ public partial class OverlayWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        RefreshTexts();
 
         // Default spot: top-left of the primary monitor. A saved position replaces it once loaded.
         var workArea = SystemParameters.WorkArea;
@@ -27,6 +29,12 @@ public partial class OverlayWindow : Window
 
     /// <summary>Raised after the user finishes dragging the overlay.</summary>
     public event EventHandler? MovedByUser;
+
+    /// <summary>Raised by the "Run as admin for health data" button.</summary>
+    public event EventHandler? AdminRequested;
+
+    /// <summary>Re-reads fixed texts, after the language changes.</summary>
+    public void RefreshTexts() => AdminButton.Content = Strings.Get("MenuRunAsAdmin");
 
     /// <summary>When on, clicks go to whatever is underneath, so the overlay never blocks a game.</summary>
     public void SetClickThrough(bool enabled)
@@ -46,6 +54,8 @@ public partial class OverlayWindow : Window
         style = _clickThrough ? style | NativeMethods.WsExTransparent : style & ~NativeMethods.WsExTransparent;
         NativeMethods.SetExtendedStyle(hwnd, style);
     }
+
+    private void OnAdminClick(object sender, RoutedEventArgs e) => AdminRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

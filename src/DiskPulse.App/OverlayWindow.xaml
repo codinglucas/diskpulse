@@ -72,6 +72,19 @@
                                                Foreground="#FF999999"
                                                FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource FontScale}, ConverterParameter=0.85}" />
                                 </StackPanel>
+                                <TextBlock Text="{Binding HealthSummary}"
+                                           Foreground="#FFBBBBBB"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="420"
+                                           HorizontalAlignment="Left"
+                                           Visibility="{Binding HasHealthSummary, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding HealthAlert}"
+                                           Foreground="#FFF44336"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="420"
+                                           HorizontalAlignment="Left"
+                                           Visibility="{Binding HasHealthAlert, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="{Binding StatusText}"
                                            Foreground="{Binding StatusBrush}"
                                            FontWeight="SemiBold"
@@ -81,6 +94,14 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <Button x:Name="AdminButton"
+                    Margin="0,6,0,2"
+                    Padding="8,2"
+                    HorizontalAlignment="Left"
+                    Focusable="False"
+                    Click="OnAdminClick"
+                    Visibility="{Binding ShowAdminPrompt, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
     </Border>
 </Window>
