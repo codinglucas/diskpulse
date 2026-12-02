@@ -42,6 +42,8 @@ internal static class Diagnostics
             Console.WriteLine($"  {line}");
         Console.WriteLine();
 
+        PrintSmart();
+
         if (samples.Count == 0)
         {
             Console.WriteLine("Result: FAIL - no physical disk reported counter data.");
@@ -50,5 +52,32 @@ internal static class Diagnostics
 
         Console.WriteLine($"Result: OK - {samples.Count} disk(s) reporting.");
         return 0;
+    }
+
+    /// <summary>Informational only: SMART needs administrator rights, and many drives report nothing.</summary>
+    private static void PrintSmart()
+    {
+        if (!Environment.IsPrivilegedProcess)
+        {
+            Console.WriteLine("SMART: skipped (run as administrator to include it)");
+            return;
+        }
+
+        try
+        {
+            var readings = new WmiSmartSource().Read();
+            Console.WriteLine($"SMART: {readings.Count} disk(s)");
+            foreach (var reading in readings)
+            {
+                string values = reading.Values.Count == 0
+                    ? "not reported by this drive"
+                    : string.Join(", ", reading.Values.Select(v => $"{v.Key} {v.Value}"));
+                Console.WriteLine($"  Disk {reading.DiskNumber}: {values}");
+            }
+        }
+        catch (DiskMetricsException ex)
+        {
+            Console.WriteLine($"SMART: failed - {ex.Message}");
+        }
     }
 }
